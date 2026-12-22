@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHATRIXZZ — AI Theft Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #020408;
+  --surface: #07101a;
+  --surface2: #0d1d2e;
+  --border: #0f2a40;
+  --accent: #00e5ff;
+  --accent2: #ff3c5f;
+  --green: #00ff9d;
+  --warn: #ffaa00;
+  --text: #cce8f4;
+  --muted: #3a6070;
+  --glow: 0 0 20px rgba(0,229,255,0.3);
+  --glow2: 0 0 20px rgba(255,60,95,0.4);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body {
+  font-family: 'Exo 2', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline overlay */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,229,255,0.012) 2px,
+    rgba(0,229,255,0.012) 4px
+  );
+  pointer-events:none;
+  z-index:9999;
+}
+
+/* animated grid */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: gridShift 20s linear infinite;
+  pointer-events:none;
+  z-index:0;
+}
+@keyframes gridShift {
+  0%{background-position:0 0;}
+  100%{background-position:40px 40px;}
+}
+
+.app { position:relative; z-index:1; display:flex; height:100vh; overflow:hidden; }
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width:240px;
+  background: rgba(7,16,26,0.95);
+  border-right: 1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  flex-shrink:0;
+  backdrop-filter: blur(10px);
+}
+
+.logo-area {
+  padding: 24px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  position:relative;
+  overflow:hidden;
+}
+.logo-area::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scanH 3s linear infinite;
+}
+@keyframes scanH {
+  0%{transform:translateX(-100%);}
+  100%{transform:translateX(100%);}
+}
+.logo {
+  font-family:'Orbitron',monospace;
+  font-size:16px;
+  font-weight:900;
+  letter-spacing:2px;
+  color:var(--accent);
+  text-shadow: var(--glow);
+}
+.logo-sub {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  letter-spacing:3px;
+  margin-top:4px;
+  text-transform:uppercase;
+}
+
+.bot-card {
+  margin:14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius:8px;
+  padding:12px;
+  position:relative;
+  overflow:hidden;
+}
+.bot-card::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background: linear-gradient(135deg, rgba(0,229,255,0.05), transparent);
+  pointer-events:none;
+}
+.bot-status-row {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:6px;
+}
+.status-dot {
+  width:7px;height:7px;
+  background:var(--green);
+  border-radius:50%;
+  box-shadow:0 0 8px var(--green);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.bot-label {
+  font-family:'Orbitron',monospace;
+  font-size:10px;
+  font-weight:700;
+  color:var(--green);
+  letter-spacing:1px;
+}
+.bot-token-display {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  word-break:break-all;
+  line-height:1.4;
+}
+.bot-chatid {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--accent);
+  margin-top:4px;
+}
+
+nav { flex:1; padding:8px 0; overflow-y:auto; }
+.nav-sec {
+  padding:10px 16px 4px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  letter-spacing:3px;
+  color:#1a3a50;
+  text-transform:uppercase;
+}
+.nav-item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:9px 16px;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  transition:all 0.2s;
+  border-left:2px solid transparent;
+  letter-spacing:0.5px;
+}
+.nav-item:hover { color:var(--text); background:rgba(0,229,255,0.04); border-left-color:var(--border); }
+.nav-item.active {
+  color:var(--accent);
+  background:rgba(0,229,255,0.08);
+  border-left:2px solid var(--accent);
+  text-shadow: var(--glow);
+}
+.nav-icon { font-size:14px; width:18px; text-align:center; }
+.nav-badge {
+  margin-left:auto;
+  background:var(--accent2);
+  color:#fff;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  padding:2px 6px;
+  border-radius:3px;
+  box-shadow: var(--glow2);
+}
+.sidebar-foot {
+  padding:14px;
+  border-top:1px solid var(--border);
+}
+.version-tag {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:#1a3a50;
+  letter-spacing:2px;
+}
+.by-line {
+  font-size:10px;
+  color:var(--muted);
+  margin-top:2px;
+}
+.by-line span { color:var(--accent); font-weight:700; }
+
+/* ========== MAIN ========== */
+.main {
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background: var(--bg);
+}
+
+/* TOPBAR */
+.topbar {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:14px 24px;
+  background:rgba(7,16,26,0.8);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(8px);
+}
+.page-title {
+  font-family:'Orbitron',monospace;
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:2px;
+  color:var(--accent);
+}
+.breadcrumb {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  margin-left:4px;
+}
+.topbar-right { margin-left:auto; display:flex; align-items:center; gap:12px; }
+.top-stat {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:5px;
+  padding:6px 12px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+}
+.top-stat .val { color:var(--accent); font-size:12px; font-weight:700; }
+.top-stat .lbl { color:var(--muted); }
+
+/* CONTENT */
+.content {
+  flex:1;
+  overflow-y:auto;
+  padding:24px;
+}
+
+/* panels */
+.panel-hidden { display:none !important; }
+
+/* ====== DASHBOARD PANEL ====== */
+.stats-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:14px;
+  margin-bottom:20px;
+}
+.stat-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:18px;
+  position:relative;
+  overflow:hidden;
+  transition:border-color 0.3s;
+  animation: fadeUp 0.5s ease both;
+}
+.stat-card:hover { border-color: var(--accent); }
+.stat-card::after {
+  content:'';
+  position:absolute;
+  bottom:0;left:0;right:0;
+  height:2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity:0;
+  transition:opacity 0.3s;
+}
+.stat-card:hover::after { opacity:1; }
+@keyframes fadeUp {
+  from{opacity:0;transform:translateY(16px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.stat-card:nth-child(1){animation-delay:0.05s;}
+.stat-card:nth-child(2){animation-delay:0.1s;}
+.stat-card:nth-child(3){animation-delay:0.15s;}
+.stat-card:nth-child(4){animation-delay:0.2s;}
+
+.stat-icon { font-size:22px; margin-bottom:10px; }
+.stat-num {
+  font-family:'Orbitron',monospace;
+  font-size:26px;
+  font-weight:900;
+  color:var(--accent);
+  text-shadow: var(--glow);
+  line-height:1;
+}
+.stat-num.red { color:var(--accent2); text-shadow:var(--glow2); }
+.stat-num.green { color:var(--green); text-shadow:0 0 15px rgba(0,255,157,0.4); }
+.stat-num.warn { color:var(--warn); text-shadow:0 0 15px rgba(255,170,0,0.4); }
+.stat-label {
+  font-size:11px;
+  color:var(--muted);
+  margin-top:4px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  font-family:'Share Tech Mono',monospace;
+}
+.stat-sub {
+  font-size:10px;
+  color:#1a4a60;
+  margin-top:2px;
+  font-family:'Share Tech Mono',monospace;
+}
+
+/* dashboard grid layout */
+.dash-grid {
+  display:grid;
+  grid-template-columns:1fr 340px;
+  gap:16px;
+}
+
+.card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  overflow:hidden;
+  animation: fadeUp 0.5s ease both;
+}
+.card-header {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px 18px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+}
+.card-title {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:2px;
+  color:var(--accent);
+}
+.card-badge {
+  margin-left:auto;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  padding:3px 8px;
+  border-radius:3px;
+  background:rgba(0,229,255,0.1);
+  border:1px solid rgba(0,229,255,0.2);
+  color:var(--accent);
+}
+.card-body { padding:16px 18px; }
+
+/* Detection feed */
+.feed-list { display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; }
+.feed-item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  border-radius:6px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  font-size:12px;
+  transition:border-color 0.2s;
+  cursor:default;
+}
+.feed-item:hover { border-color: var(--accent); }
+.feed-item.alert { border-left:3px solid var(--accent2); }
+.feed-item.ok { border-left:3px solid var(--green); }
+.feed-item.warn { border-left:3px solid var(--warn); }
+.feed-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+.feed-dot.red { background:var(--accent2); box-shadow:0 0 6px var(--accent2); }
+.feed-dot.green { background:var(--green); box-shadow:0 0 6px var(--green); }
+.feed-dot.warn { background:var(--warn); box-shadow:0 0 6px var(--warn); }
+.feed-msg { flex:1; color:var(--text); }
+.feed-time {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+}
+.feed-conf {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  padding:2px 6px;
+  border-radius:3px;
+  background:rgba(255,60,95,0.15);
+  color:var(--accent2);
+  border:1px solid rgba(255,60,95,0.2);
+}
+
+/* Telegram panel in sidebar of content */
+.tg-info-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  overflow:hidden;
+  animation: fadeUp 0.5s ease 0.3s both;
+}
+.tg-header {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px 18px;
+  border-bottom:1px solid var(--border);
+  background: linear-gradient(135deg, rgba(0,229,255,0.06), var(--surface2));
+}
+.tg-icon { font-size:20px; }
+.tg-title {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:2px;
+  color:var(--accent);
+}
+.tg-status {
+  margin-left:auto;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--green);
+}
+.tg-body { padding:16px; }
+.tg-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  margin-bottom:12px;
+}
+.tg-row-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:2px;
+}
+.tg-row-val {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--text);
+  text-align:right;
+  word-break:break-all;
+  max-width:180px;
+}
+.tg-row-val.highlight { color:var(--accent); text-shadow:var(--glow); }
+.tg-divider { border:none; border-top:1px solid var(--border); margin:12px 0; }
+
+/* Send Test Button */
+.btn {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 18px;
+  border-radius:6px;
+  border:none;
+  cursor:pointer;
+  font-family:'Orbitron',monospace;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:1px;
+  transition:all 0.2s;
+}
+.btn-primary {
+  background: linear-gradient(135deg, rgba(0,229,255,0.15), rgba(0,229,255,0.05));
+  border:1px solid var(--accent);
+  color:var(--accent);
+  text-shadow: var(--glow);
+  width:100%;
+  justify-content:center;
+}
+.btn-primary:hover {
+  background: rgba(0,229,255,0.2);
+  box-shadow: var(--glow);
+  transform:translateY(-1px);
+}
+.btn-primary:active { transform:translateY(0); }
+.btn-danger {
+  background: linear-gradient(135deg, rgba(255,60,95,0.15), rgba(255,60,95,0.05));
+  border:1px solid var(--accent2);
+  color:var(--accent2);
+  text-shadow: var(--glow2);
+  width:100%;
+  justify-content:center;
+  margin-top:8px;
+}
+.btn-danger:hover { background:rgba(255,60,95,0.2); box-shadow:var(--glow2); transform:translateY(-1px); }
+
+/* ====== SEND MESSAGE PANEL ====== */
+.msg-form { display:flex; flex-direction:column; gap:14px; max-width:700px; }
+.form-group { display:flex; flex-direction:column; gap:6px; }
+.form-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  letter-spacing:2px;
+  text-transform:uppercase;
+}
+.form-input, .form-textarea, .form-select {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:10px 14px;
+  color:var(--text);
+  font-family:'Share Tech Mono',monospace;
+  font-size:12px;
+  outline:none;
+  transition:border-color 0.2s;
+}
+.form-input:focus, .form-textarea:focus, .form-select:focus {
+  border-color:var(--accent);
+  box-shadow: 0 0 0 2px rgba(0,229,255,0.08);
+}
+.form-textarea { resize:vertical; min-height:100px; }
+.form-select option { background:var(--surface2); }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+/* Message log */
+.msg-log {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:16px;
+  max-height:220px;
+  overflow-y:auto;
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  line-height:1.8;
+}
+.log-line { display:flex; gap:10px; }
+.log-time { color:var(--muted); flex-shrink:0; }
+.log-ok { color:var(--green); }
+.log-err { color:var(--accent2); }
+.log-info { color:var(--accent); }
+
+/* ====== SETTINGS / CONFIG PANEL ====== */
+.config-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  max-width:900px;
+}
+.config-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  overflow:hidden;
+}
+.config-card-header {
+  padding:12px 16px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+  font-family:'Orbitron',monospace;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:2px;
+  color:var(--accent);
+}
+.config-card-body { padding:16px; display:flex; flex-direction:column; gap:12px; }
+.config-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
+.config-row-label { font-size:12px; color:var(--text); font-weight:600; }
+.config-row-sub { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--muted); }
+
+/* Toggle switch */
+.toggle { position:relative; display:inline-block; width:40px; height:22px; flex-shrink:0; }
+.toggle input { opacity:0; width:0; height:0; }
+.toggle-slider {
+  position:absolute; cursor:pointer;
+  inset:0; background:var(--border);
+  border-radius:22px;
+  transition:0.3s;
+}
+.toggle-slider:before {
+  content:'';
+  position:absolute;
+  height:16px; width:16px;
+  left:3px; bottom:3px;
+  background:#555;
+  border-radius:50%;
+  transition:0.3s;
+}
+.toggle input:checked + .toggle-slider { background:rgba(0,229,255,0.3); border:1px solid var(--accent); }
+.toggle input:checked + .toggle-slider:before { transform:translateX(18px); background:var(--accent); box-shadow:var(--glow); }
+
+/* range input */
+.range-wrap { display:flex; align-items:center; gap:10px; }
+.form-range {
+  flex:1;
+  -webkit-appearance:none;
+  height:4px;
+  background:var(--border);
+  border-radius:4px;
+  outline:none;
+}
+.form-range::-webkit-slider-thumb {
+  -webkit-appearance:none;
+  width:14px; height:14px;
+  border-radius:50%;
+  background:var(--accent);
+  cursor:pointer;
+  box-shadow:var(--glow);
+}
+.range-val {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--accent);
+  min-width:35px;
+  text-align:right;
+}
+
+/* ====== CODE PANEL ====== */
+.code-view {
+  background:#030810;
+  border:1px solid var(--border);
+  border-radius:8px;
+  overflow:hidden;
+  max-width:900px;
+}
+.code-header {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 18px;
+  background:var(--surface2);
+  border-bottom:1px solid var(--border);
+}
+.code-dots { display:flex; gap:6px; }
+.code-dot { width:10px;height:10px;border-radius:50%; }
+.code-dot.r { background:#ff5f57; }
+.code-dot.y { background:#ffbd2e; }
+.code-dot.g { background:#28ca41; }
+.code-filename {
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  color:var(--muted);
+  margin-left:6px;
+}
+.code-lang {
+  margin-left:auto;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--accent);
+  padding:2px 8px;
+  border:1px solid rgba(0,229,255,0.2);
+  border-radius:3px;
+  background:rgba(0,229,255,0.05);
+}
+.code-body {
+  padding:20px;
+  overflow-x:auto;
+  font-family:'Share Tech Mono',monospace;
+  font-size:12px;
+  line-height:1.9;
+  max-height:520px;
+  overflow-y:auto;
+}
+.code-line { display:flex; gap:16px; }
+.ln { color:#1a3a50; min-width:24px; text-align:right; user-select:none; flex-shrink:0; }
+.kw { color:#ff79c6; }
+.fn { color:#50fa7b; }
+.st { color:#f1fa8c; }
+.cm { color:#3a6a50; font-style:italic; }
+.vr { color:#8be9fd; }
+.nm { color:#bd93f9; }
+.op { color:#ff79c6; }
+.pl { color:var(--accent); font-weight:700; }
+
+/* ====== ALERT HISTORY TABLE ====== */
+.alert-table { width:100%; border-collapse:collapse; font-size:12px; }
+.alert-table th {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  letter-spacing:2px;
+  color:var(--muted);
+  text-align:left;
+  padding:10px 14px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+  text-transform:uppercase;
+}
+.alert-table td { padding:10px 14px; border-bottom:1px solid rgba(15,42,64,0.5); vertical-align:middle; }
+.alert-table tr:hover td { background:rgba(0,229,255,0.03); }
+.badge {
+  display:inline-block;
+  padding:3px 8px;
+  border-radius:3px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:1px;
+}
+.badge-alert { background:rgba(255,60,95,0.15); border:1px solid rgba(255,60,95,0.3); color:var(--accent2); }
+.badge-ok { background:rgba(0,255,157,0.1); border:1px solid rgba(0,255,157,0.2); color:var(--green); }
+.badge-sent { background:rgba(0,229,255,0.1); border:1px solid rgba(0,229,255,0.2); color:var(--accent); }
+.conf-bar-wrap { display:flex; align-items:center; gap:8px; }
+.conf-bar {
+  height:4px; border-radius:4px;
+  background:rgba(255,60,95,0.8);
+  box-shadow:0 0 6px var(--accent2);
+}
+
+/* scrollbars */
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+::-webkit-scrollbar-thumb:hover { background:var(--muted); }
+
+/* notification toast */
+.toast {
+  position:fixed;
+  top:20px;
+  right:20px;
+  z-index:10000;
+  background:var(--surface);
+  border:1px solid var(--accent);
+  border-radius:8px;
+  padding:14px 18px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  box-shadow: var(--glow), 0 4px 30px rgba(0,0,0,0.5);
+  transform:translateX(120%);
+  transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  max-width:340px;
+}
+.toast.show { transform:translateX(0); }
+.toast-icon { font-size:20px; }
+.toast-text { font-size:13px; font-weight:600; color:var(--text); }
+.toast-sub { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--muted); margin-top:2px; }
+
+/* detection simulation animation */
+@keyframes detectPulse {
+  0%,100%{box-shadow:0 0 0 0 rgba(255,60,95,0);}
+  50%{box-shadow:0 0 0 8px rgba(255,60,95,0.15);}
+}
+.detecting { animation:detectPulse 1s ease-in-out infinite; }
+
+/* radar animation */
+.radar-wrap {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:20px;
+}
+.radar {
+  width:120px;height:120px;
+  border-radius:50%;
+  border:2px solid rgba(0,229,255,0.2);
+  position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+.radar::before,
+.radar::after {
+  content:'';
+  position:absolute;
+  border-radius:50%;
+  border:1px solid rgba(0,229,255,0.12);
+}
+.radar::before{ width:70%;height:70%; }
+.radar::after{ width:40%;height:40%; }
+.radar-sweep {
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  overflow:hidden;
+}
+.radar-sweep::after {
+  content:'';
+  position:absolute;
+  inset:50%;
+  transform-origin:0 0;
+  width:50%;height:50%;
+  background: conic-gradient(from -5deg, transparent, rgba(0,229,255,0.4) 30deg, transparent);
+  animation: sweep 2s linear infinite;
+}
+@keyframes sweep { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+.radar-dot {
+  width:6px;height:6px;border-radius:50%;
+  background:var(--accent2);
+  box-shadow:0 0 8px var(--accent2);
+  position:absolute;
+}
+
+/* camera view simulation */
+.cam-view {
+  background:#010508;
+  border:1px solid var(--border);
+  border-radius:6px;
+  height:180px;
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.cam-overlay {
+  position:absolute;
+  inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0,229,255,0.015) 3px,
+    rgba(0,229,255,0.015) 4px
+  );
+  pointer-events:none;
+}
+.cam-corners::before,
+.cam-corners::after,
+.cam-tl,
+.cam-br {
+  content:'';
+  position:absolute;
+  width:18px;height:18px;
+  border-color:var(--accent);
+  border-style:solid;
+  opacity:0.7;
+}
+.cam-corners::before { top:8px;left:8px; border-width:2px 0 0 2px; }
+.cam-corners::after { top:8px;right:8px; border-width:2px 2px 0 0; }
+.cam-tl { bottom:8px;left:8px; border-width:0 0 2px 2px; }
+.cam-br { bottom:8px;right:8px; border-width:0 2px 2px 0; }
+.cam-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--accent);
+  letter-spacing:2px;
+  z-index:1;
+}
+.cam-rec {
+  position:absolute;
+  top:10px;right:12px;
+  display:flex;align-items:center;gap:4px;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;
+  color:var(--accent2);
+}
+.cam-rec-dot {
+  width:6px;height:6px;border-radius:50%;
+  background:var(--accent2);
+  animation:blink 1s ease-in-out infinite;
+}
+.cam-detect-box {
+  position:absolute;
+  border:2px solid var(--green);
+  box-shadow:0 0 10px rgba(0,255,157,0.4);
+  border-radius:2px;
+  width:70px;height:100px;
+  top:40px;left:80px;
+  opacity:0;
+  transition:opacity 0.5s;
+}
+.cam-detect-box.show { opacity:1; }
+.cam-detect-label {
+  position:absolute;
+  top:-16px;left:0;
+  font-family:'Share Tech Mono',monospace;
+  font-size:8px;
+  color:var(--green);
+  background:rgba(0,0,0,0.7);
+  padding:1px 4px;
+  white-space:nowrap;
+}
+</style>
+</head>
+<body><div style="position:sticky;top:0;z-index:9999;background:#111827;color:#fff;padding:10px;font-family:system-ui">
+<strong>Mode labels:</strong> <span style="background:#16a34a;padding:3px 7px;border-radius:5px">Live Webcam Mode</span> uses your real camera.
+<span style="background:#f59e0b;color:#111;padding:3px 7px;border-radius:5px">Simulated Detection Demo</span> is simulation only — not real detection.
+<button onclick="document.getElementById('tgcfg').showModal()">Configure Telegram locally</button></div>
+<dialog id="tgcfg"><form method="dialog"><h3>Telegram config (local only)</h3>
+<p>Stored only in this browser's localStorage. Never commit credentials to GitHub. Anyone with browser access can read them; use a dedicated bot and revoke it if exposed.</p>
+<label>Bot token <input id="tgtok" type="password" autocomplete="off"></label><br>
+<label>Chat ID <input id="tgchat" autocomplete="off"></label><br>
+<button onclick="localStorage.setItem('shatrixzz_bot_token',document.getElementById('tgtok').value);localStorage.setItem('shatrixzz_chat_id',document.getElementById('tgchat').value);BOT_TOKEN=document.getElementById('tgtok').value;CHAT_ID=document.getElementById('tgchat').value;">Save locally</button>
+<button>Close</button></form></dialog>
+
+
+<!-- Toast notification -->
+<div class="toast" id="toast">
+  <div class="toast-icon">📡</div>
+  <div>
+    <div class="toast-text" id="toastText">Alert sent!</div>
+    <div class="toast-sub" id="toastSub">Telegram notification delivered</div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo-area">
+      <div class="logo">SHATRIX<span>ZZ</span></div>
+      <div class="logo-sub">AI THEFT DETECTION SYSTEM</div>
+    </div>
+
+    <div class="bot-card">
+      <div class="bot-status-row">
+        <div class="status-dot"></div>
+        <div class="bot-label">BOT ONLINE</div>
+      </div>
+      <div class="bot-chatid">CHAT_ID: [REMOVED]</div>
+      <div class="bot-token-display" style="margin-top:4px;">TOKEN: 8623586417:AAH_uIY…<span style="color:#1a3a50;">glcIq2L6TtpfYe1GL_0iyBzpGwJQ</span></div>
+    </div>
+
+    <nav>
+      <div class="nav-sec">MONITORING</div>
+      <div class="nav-item active" onclick="showPanel('dashboard',this)">
+        <span class="nav-icon">🎯</span> Dashboard
+        <span class="nav-badge" id="alertBadge">3</span>
+      </div>
+      <div class="nav-item" onclick="showPanel('camera',this)">
+        <span class="nav-icon">📷</span> Live Camera
+      </div>
+      <div class="nav-item" onclick="showPanel('history',this)">
+        <span class="nav-icon">📋</span> Alert History
+      </div>
+
+      <div class="nav-sec">TELEGRAM</div>
+      <div class="nav-item" onclick="showPanel('sendmsg',this)">
+        <span class="nav-icon">💬</span> Send Message
+      </div>
+      <div class="nav-item" onclick="showPanel('sendphoto',this)">
+        <span class="nav-icon">🖼️</span> Send Photo
+      </div>
+
+      <div class="nav-sec">SYSTEM</div>
+      <div class="nav-item" onclick="showPanel('config',this)">
+        <span class="nav-icon">⚙️</span> Configuration
+      </div>
+      <div class="nav-item" onclick="showPanel('code',this)">
+        <span class="nav-icon">🐍</span> View Code
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="version-tag">v1.0.0 — YOLOv8n</div>
+      <div class="by-line">by <span>@SHATRIXZZ</span></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="pageTitle">DASHBOARD</div>
+        <div class="breadcrumb" id="pageBreadcrumb">// SYSTEM OVERVIEW</div>
+      </div>
+      <div class="topbar-right">
+        <div class="top-stat"><span class="lbl">MODEL</span>&nbsp;<span class="val">YOLOv8n</span></div>
+        <div class="top-stat"><span class="lbl">CONF</span>&nbsp;<span class="val" id="topConf">0.60</span></div>
+        <div class="top-stat"><span class="lbl">COOLDOWN</span>&nbsp;<span class="val" id="topCooldown">120s</span></div>
+        <div class="top-stat"><span class="lbl">UPTIME</span>&nbsp;<span class="val" id="uptime">00:00:00</span></div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- ===== DASHBOARD PANEL ===== -->
+      <div id="panel-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon">🔍</div>
+            <div class="stat-num" id="totalDetections">27</div>
+            <div class="stat-label">Total Detections</div>
+            <div class="stat-sub">Since session start</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">🚨</div>
+            <div class="stat-num red" id="totalAlerts">3</div>
+            <div class="stat-label">Alerts Sent</div>
+            <div class="stat-sub">Telegram notifications</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">📡</div>
+            <div class="stat-num green">LIVE</div>
+            <div class="stat-label">Bot Status</div>
+            <div class="stat-sub">Connected & ready</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">⏱️</div>
+            <div class="stat-num warn" id="cooldownDisplay">120s</div>
+            <div class="stat-label">Alert Cooldown</div>
+            <div class="stat-sub">Between notifications</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <!-- Feed card -->
+          <div class="card">
+            <div class="card-header">
+              <span>⚡</span>
+              <span class="card-title">DETECTION FEED</span>
+              <span class="card-badge" id="feedBadge">LIVE</span>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="feedList">
+                <div class="feed-item alert">
+                  <div class="feed-dot red"></div>
+                  <div class="feed-msg">Human detected — Alert sent to Telegram</div>
+                  <span class="feed-conf">conf:0.87</span>
+                  <div class="feed-time">14:32:10</div>
+                </div>
+                <div class="feed-item ok">
+                  <div class="feed-dot green"></div>
+                  <div class="feed-msg">Person detected — cooldown active</div>
+                  <span style="font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:rgba(0,255,157,0.1);border:1px solid rgba(0,255,157,0.2);color:var(--green)">conf:0.81</span>
+                  <div class="feed-time">14:34:52</div>
+                </div>
+                <div class="feed-item warn">
+                  <div class="feed-dot warn"></div>
+                  <div class="feed-msg">Low confidence detection — ignored</div>
+                  <span style="font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:rgba(255,170,0,0.1);border:1px solid rgba(255,170,0,0.2);color:var(--warn)">conf:0.52</span>
+                  <div class="feed-time">14:35:09</div>
+                </div>
+                <div class="feed-item alert">
+                  <div class="feed-dot red"></div>
+                  <div class="feed-msg">Human detected — Alert + snapshot sent</div>
+                  <span class="feed-conf">conf:0.91</span>
+                  <div class="feed-time">14:40:10</div>
+                </div>
+                <div class="feed-item ok">
+                  <div class="feed-dot green"></div>
+                  <div class="feed-msg">Camera frame processed — no person</div>
+                  <span style="font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:rgba(0,255,157,0.08);border:1px solid rgba(0,255,157,0.15);color:var(--green)">clear</span>
+                  <div class="feed-time">14:41:03</div>
+                </div>
+              </div>
+              <div style="margin-top:12px;display:flex;gap:10px;">
+                <button class="btn btn-danger" style="margin-top:0;" onclick="simulateDetection()">⚡ SIMULATE DETECTION</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right column: Radar + Telegram info -->
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <!-- Radar -->
+            <div class="card">
+              <div class="card-header">
+                <span>📡</span>
+                <span class="card-title">SENSOR STATUS</span>
+              </div>
+              <div class="card-body" style="padding:0;">
+                <div class="radar-wrap">
+                  <div class="radar">
+                    <div class="radar-sweep"></div>
+                    <div class="radar-dot" id="radarDot" style="top:30px;right:25px;opacity:0;"></div>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 16px;">
+                  <div style="text-align:center;">
+                    <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);">CAM FPS</div>
+                    <div style="font-family:'Orbitron',monospace;font-size:18px;color:var(--accent);font-weight:900;" id="fpsDisplay">30</div>
+                  </div>
+                  <div style="text-align:center;">
+                    <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);">FRAMES</div>
+                    <div style="font-family:'Orbitron',monospace;font-size:18px;color:var(--accent);font-weight:900;" id="framesDisplay">0</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Telegram info -->
+            <div class="tg-info-card">
+              <div class="tg-header">
+                <div class="tg-icon">✈️</div>
+                <div class="tg-title">TELEGRAM BOT</div>
+                <div class="tg-status"><div class="status-dot"></div>ACTIVE</div>
+              </div>
+              <div class="tg-body">
+                <div class="tg-row">
+                  <span class="tg-row-label">CHAT ID</span>
+                  <span class="tg-row-val highlight">[REMOVED]</span>
+                </div>
+                <div class="tg-row">
+                  <span class="tg-row-label">BOT TOKEN</span>
+                  <span class="tg-row-val" style="font-size:9px;">8623586417:AAH_uIYg…</span>
+                </div>
+                <div class="tg-row">
+                  <span class="tg-row-label">ENDPOINT</span>
+                  <span class="tg-row-val" style="font-size:9px;">api.telegram.org</span>
+                </div>
+                <hr class="tg-divider">
+                <button class="btn btn-primary" onclick="sendTestMessage()">📨 SEND TEST MESSAGE</button>
+                <button class="btn btn-danger" onclick="sendAlertNow()">🚨 SEND ALERT NOW</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== CAMERA PANEL ===== -->
+      <div id="panel-camera" class="panel-hidden">
+        <div style="display:grid;grid-template-columns:1fr 300px;gap:16px;max-width:900px;">
+          <div class="card">
+            <div class="card-header">
+              <span>📷</span>
+              <span class="card-title">CAMERA FEED — CAM 0</span>
+              <span class="card-badge">YOLOv8n</span>
+            </div>
+            <div class="card-body">
+              <div class="cam-view cam-corners" id="camView">
+                <div class="cam-overlay"></div>
+                <div class="cam-tl"></div>
+                <div class="cam-br"></div>
+                <div class="cam-rec"><div class="cam-rec-dot"></div>REC</div>
+                <div class="cam-label" id="camLabel">AWAITING FEED — cv2.VideoCapture(0)</div>
+                <div class="cam-detect-box" id="detectBox">
+                  <div class="cam-detect-label" id="detectLabel">Human 0.87</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:14px;">
+                <button class="btn btn-primary" style="flex:1;" onclick="toggleDetection()">▶ START DETECTION</button>
+                <button class="btn btn-danger" style="flex:1;margin:0;" onclick="stopDetection()">■ STOP</button>
+              </div>
+              <div style="margin-top:12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;">
+                <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:8px;">DETECTION PARAMETERS</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;">
+                  <div>
+                    <div style="color:var(--muted);font-size:10px;margin-bottom:4px;">Confidence Threshold</div>
+                    <div class="range-wrap">
+                      <input type="range" class="form-range" min="0.1" max="1" step="0.05" value="0.6" id="confRange" oninput="updateConf(this)">
+                      <span class="range-val" id="confVal">0.60</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="color:var(--muted);font-size:10px;margin-bottom:4px;">Cooldown (seconds)</div>
+                    <div class="range-wrap">
+                      <input type="range" class="form-range" min="10" max="600" step="10" value="120" id="coolRange" oninput="updateCool(this)">
+                      <span class="range-val" id="coolVal">120</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <div class="card-header"><span>📊</span><span class="card-title">LIVE STATS</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:var(--muted);">Status</span>
+                  <span id="detStatus" style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);">IDLE</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:var(--muted);">Frames/sec</span>
+                  <span style="font-family:'Orbitron',monospace;font-size:14px;color:var(--accent);" id="liveFps">0</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:var(--muted);">Last Conf</span>
+                  <span style="font-family:'Orbitron',monospace;font-size:14px;color:var(--accent2);" id="lastConf">—</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:var(--muted);">Detections</span>
+                  <span style="font-family:'Orbitron',monospace;font-size:14px;color:var(--green);" id="liveDetections">0</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><span>🔔</span><span class="card-title">LAST ALERT</span></div>
+              <div class="card-body">
+                <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8;" id="lastAlertInfo">
+                  No alerts sent yet<br>
+                  Cooldown: 120s<br>
+                  Threshold: 0.60
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ALERT HISTORY PANEL ===== -->
+      <div id="panel-history" class="panel-hidden">
+        <div class="card" style="max-width:900px;animation:fadeUp 0.4s ease;">
+          <div class="card-header">
+            <span>📋</span>
+            <span class="card-title">ALERT HISTORY</span>
+            <span class="card-badge" id="histCount">3 RECORDS</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="alert-table" id="alertTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>TIMESTAMP</th>
+                  <th>TYPE</th>
+                  <th>CONFIDENCE</th>
+                  <th>TELEGRAM</th>
+                  <th>SNAPSHOT</th>
+                </tr>
+              </thead>
+              <tbody id="alertTableBody">
+                <tr>
+                  <td style="font-family:'Share Tech Mono',monospace;color:var(--muted);">001</td>
+                  <td style="font-family:'Share Tech Mono',monospace;">14:32:10</td>
+                  <td><span class="badge badge-alert">HUMAN</span></td>
+                  <td>
+                    <div class="conf-bar-wrap">
+                      <div class="conf-bar" style="width:87px;"></div>
+                      <span style="font-family:'Share Tech Mono',monospace;font-size:10px;">0.87</span>
+                    </div>
+                  </td>
+                  <td><span class="badge badge-sent">SENT ✓</span></td>
+                  <td><span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);">snapshot_001.jpg</span></td>
+                </tr>
+                <tr>
+                  <td style="font-family:'Share Tech Mono',monospace;color:var(--muted);">002</td>
+                  <td style="font-family:'Share Tech Mono',monospace;">14:40:10</td>
+                  <td><span class="badge badge-alert">HUMAN</span></td>
+                  <td>
+                    <div class="conf-bar-wrap">
+                      <div class="conf-bar" style="width:91px;"></div>
+                      <span style="font-family:'Share Tech Mono',monospace;font-size:10px;">0.91</span>
+                    </div>
+                  </td>
+                  <td><span class="badge badge-sent">SENT ✓</span></td>
+                  <td><span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);">snapshot_002.jpg</span></td>
+                </tr>
+                <tr>
+                  <td style="font-family:'Share Tech Mono',monospace;color:var(--muted);">003</td>
+                  <td style="font-family:'Share Tech Mono',monospace;">14:55:04</td>
+                  <td><span class="badge badge-alert">HUMAN</span></td>
+                  <td>
+                    <div class="conf-bar-wrap">
+                      <div class="conf-bar" style="width:78px;"></div>
+                      <span style="font-family:'Share Tech Mono',monospace;font-size:10px;">0.78</span>
+                    </div>
+                  </td>
+                  <td><span class="badge badge-sent">SENT ✓</span></td>
+                  <td><span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);">snapshot_003.jpg</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SEND MESSAGE PANEL ===== -->
+      <div id="panel-sendmsg" class="panel-hidden" style="max-width:700px;animation:fadeUp 0.4s ease;">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header"><span>💬</span><span class="card-title">SEND TELEGRAM MESSAGE</span></div>
+          <div class="card-body">
+            <div class="msg-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">BOT TOKEN</label>
+                  <input class="form-input" value="[REMOVED — configure locally]" id="msgToken" readonly>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">CHAT ID</label>
+                  <input class="form-input" value="[REMOVED]" id="msgChatId">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">MESSAGE TYPE</label>
+                <select class="form-select" id="msgType">
+                  <option>🚨 ALERT: Human detected by AI system!</option>
+                  <option>✅ System is running normally</option>
+                  <option>⚠️ Warning: Low confidence detection</option>
+                  <option>📷 Detection Snapshot attached</option>
+                  <option value="custom">✏️ Custom message...</option>
+                </select>
+              </div>
+              <div class="form-group" id="customMsgGroup" style="display:none;">
+                <label class="form-label">CUSTOM MESSAGE</label>
+                <textarea class="form-textarea" id="customMsg" placeholder="Type your message here..."></textarea>
+              </div>
+              <button class="btn btn-primary" onclick="sendTelegramMessage()">📨 SEND MESSAGE TO TELEGRAM</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>📟</span><span class="card-title">MESSAGE LOG</span></div>
+          <div class="card-body">
+            <div class="msg-log" id="msgLog">
+              <div class="log-line"><span class="log-time">[14:32:10]</span><span class="log-ok">✓ Message sent — "🚨 ALERT: Human detected by AI system!"</span></div>
+              <div class="log-line"><span class="log-time">[14:32:10]</span><span class="log-info">→ Photo sent to chat [REMOVED]</span></div>
+              <div class="log-line"><span class="log-time">[14:40:10]</span><span class="log-ok">✓ Message sent — "🚨 ALERT: Human detected by AI system!"</span></div>
+              <div class="log-line"><span class="log-time">[14:40:10]</span><span class="log-info">→ Photo sent to chat [REMOVED]</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SEND PHOTO PANEL ===== -->
+      <div id="panel-sendphoto" class="panel-hidden" style="max-width:700px;animation:fadeUp 0.4s ease;">
+        <div class="card">
+          <div class="card-header"><span>🖼️</span><span class="card-title">SEND SNAPSHOT TO TELEGRAM</span></div>
+          <div class="card-body">
+            <div class="msg-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">BOT TOKEN</label>
+                  <input class="form-input" value="[REMOVED — configure locally]" readonly>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">CHAT ID</label>
+                  <input class="form-input" value="[REMOVED]">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">SNAPSHOT FILE</label>
+                <input class="form-input" value="snapshot.jpg" id="photoFile">
+              </div>
+              <div class="form-group">
+                <label class="form-label">CAPTION</label>
+                <input class="form-input" value="📷 Detection Snapshot" id="photoCaption">
+              </div>
+              <div style="background:var(--surface2);border:1px dashed var(--border);border-radius:6px;padding:30px;text-align:center;color:var(--muted);font-size:12px;margin-top:4px;">
+                <div style="font-size:24px;margin-bottom:8px;">📷</div>
+                <div>Snapshot preview (cv2.imwrite → snapshot.jpg)</div>
+                <div style="font-family:'Share Tech Mono',monospace;font-size:9px;margin-top:6px;color:#1a3a50;">BOUNDING BOXES DRAWN BY YOLOv8</div>
+              </div>
+              <button class="btn btn-primary" onclick="sendTelegramPhoto()">📤 SEND PHOTO TO TELEGRAM</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== CONFIG PANEL ===== -->
+      <div id="panel-config" class="panel-hidden" style="animation:fadeUp 0.4s ease;">
+        <div class="config-grid">
+          <div class="config-card">
+            <div class="config-card-header">🤖 YOLO DETECTION</div>
+            <div class="config-card-body">
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Model</div>
+                  <div class="config-row-sub">YOLOv8 variant</div>
+                </div>
+                <select class="form-select" style="width:120px;">
+                  <option selected>yolov8n.pt</option>
+                  <option>yolov8s.pt</option>
+                  <option>yolov8m.pt</option>
+                  <option>yolov8l.pt</option>
+                </select>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Confidence Threshold</div>
+                  <div class="config-row-sub">Min: 0.1 | Max: 1.0</div>
+                </div>
+                <div class="range-wrap" style="width:140px;">
+                  <input type="range" class="form-range" min="0.1" max="1" step="0.05" value="0.6" oninput="this.nextElementSibling.textContent=parseFloat(this.value).toFixed(2);document.getElementById('topConf').textContent=parseFloat(this.value).toFixed(2);">
+                  <span class="range-val">0.60</span>
+                </div>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Target Class</div>
+                  <div class="config-row-sub">COCO class name</div>
+                </div>
+                <input class="form-input" style="width:100px;" value="person">
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Streaming Mode</div>
+                  <div class="config-row-sub">stream=True in YOLO</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Draw Bounding Boxes</div>
+                  <div class="config-row-sub">cv2.rectangle overlay</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+            </div>
+          </div>
+          <div class="config-card">
+            <div class="config-card-header">✈️ TELEGRAM ALERTS</div>
+            <div class="config-card-body">
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Alert Cooldown</div>
+                  <div class="config-row-sub">Seconds between alerts</div>
+                </div>
+                <div class="range-wrap" style="width:140px;">
+                  <input type="range" class="form-range" min="10" max="600" step="10" value="120" oninput="this.nextElementSibling.textContent=this.value+'s';document.getElementById('topCooldown').textContent=this.value+'s';document.getElementById('cooldownDisplay').textContent=this.value+'s';">
+                  <span class="range-val">120s</span>
+                </div>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Send Text Alert</div>
+                  <div class="config-row-sub">sendMessage API call</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Send Snapshot Photo</div>
+                  <div class="config-row-sub">sendPhoto + snapshot.jpg</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Chat ID</div>
+                  <div class="config-row-sub">Target Telegram user</div>
+                </div>
+                <input class="form-input" style="width:130px;" value="[REMOVED]">
+              </div>
+            </div>
+          </div>
+          <div class="config-card">
+            <div class="config-card-header">📷 CAMERA</div>
+            <div class="config-card-body">
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Camera Index</div>
+                  <div class="config-row-sub">cv2.VideoCapture(n)</div>
+                </div>
+                <input class="form-input" style="width:60px;" value="0">
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Show cv2 Window</div>
+                  <div class="config-row-sub">cv2.imshow enabled</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Quit Key</div>
+                  <div class="config-row-sub">waitKey ord char</div>
+                </div>
+                <input class="form-input" style="width:60px;" value="q">
+              </div>
+            </div>
+          </div>
+          <div class="config-card">
+            <div class="config-card-header">💾 SNAPSHOT</div>
+            <div class="config-card-body">
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Save Path</div>
+                  <div class="config-row-sub">cv2.imwrite path</div>
+                </div>
+                <input class="form-input" style="width:130px;" value="snapshot.jpg">
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Auto-increment Name</div>
+                  <div class="config-row-sub">snapshot_001.jpg …</div>
+                </div>
+                <label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label>
+              </div>
+              <div class="config-row">
+                <div>
+                  <div class="config-row-label">Keep History</div>
+                  <div class="config-row-sub">Don't overwrite</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== CODE PANEL ===== -->
+      <div id="panel-code" class="panel-hidden" style="animation:fadeUp 0.4s ease;">
+        <div class="code-view" style="max-width:900px;">
+          <div class="code-header">
+            <div class="code-dots">
+              <div class="code-dot r"></div>
+              <div class="code-dot y"></div>
+              <div class="code-dot g"></div>
+            </div>
+            <div class="code-filename">ai_theft_detection.py</div>
+            <div class="code-lang">Python 3.x</div>
+          </div>
+          <div class="code-body">
+<div class="code-line"><span class="ln">1</span><span class="cm"># ── AI Theft Detection — @SHATRIXZZ ──────────────────────────</span></div>
+<div class="code-line"><span class="ln">2</span><span class="kw">from</span> <span class="vr">ultralytics</span> <span class="kw">import</span> <span class="fn">YOLO</span></div>
+<div class="code-line"><span class="ln">3</span><span class="kw">import</span> <span class="vr">cv2</span></div>
+<div class="code-line"><span class="ln">4</span><span class="kw">import</span> <span class="vr">requests</span></div>
+<div class="code-line"><span class="ln">5</span><span class="kw">import</span> <span class="vr">time</span></div>
+<div class="code-line"><span class="ln">6</span></div>
+<div class="code-line"><span class="ln">7</span><span class="cm"># ── Telegram Setup ──────────────────────────────────────────</span></div>
+<div class="code-line"><span class="ln">8</span><span class="vr">BOT_TOKEN</span> <span class="op">=</span> <span class="pl">"[REMOVED — configure locally]"</span></div>
+<div class="code-line"><span class="ln">9</span><span class="vr">CHAT_ID</span>   <span class="op">=</span> <span class="pl">"[REMOVED]"</span></div>
+<div class="code-line"><span class="ln">10</span></div>
+<div class="code-line"><span class="ln">11</span><span class="kw">def</span> <span class="fn">send_telegram_message</span>(<span class="vr">text</span>):</div>
+<div class="code-line"><span class="ln">12</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">url</span> <span class="op">=</span> <span class="st">f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"</span></div>
+<div class="code-line"><span class="ln">13</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">data</span> <span class="op">=</span> {<span class="st">"chat_id"</span>: <span class="vr">CHAT_ID</span>, <span class="st">"text"</span>: <span class="vr">text</span>}</div>
+<div class="code-line"><span class="ln">14</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">requests</span>.<span class="fn">post</span>(<span class="vr">url</span>, <span class="vr">data</span><span class="op">=</span><span class="vr">data</span>)</div>
+<div class="code-line"><span class="ln">15</span></div>
+<div class="code-line"><span class="ln">16</span><span class="kw">def</span> <span class="fn">send_telegram_photo</span>(<span class="vr">photo_path</span>, <span class="vr">caption</span>):</div>
+<div class="code-line"><span class="ln">17</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">url</span> <span class="op">=</span> <span class="st">f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto"</span></div>
+<div class="code-line"><span class="ln">18</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">with</span> <span class="fn">open</span>(<span class="vr">photo_path</span>, <span class="st">"rb"</span>) <span class="kw">as</span> <span class="vr">photo</span>:</div>
+<div class="code-line"><span class="ln">19</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">files</span> <span class="op">=</span> {<span class="st">"photo"</span>: <span class="vr">photo</span>}</div>
+<div class="code-line"><span class="ln">20</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">data</span>  <span class="op">=</span> {<span class="st">"chat_id"</span>: <span class="vr">CHAT_ID</span>, <span class="st">"caption"</span>: <span class="vr">caption</span>}</div>
+<div class="code-line"><span class="ln">21</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">requests</span>.<span class="fn">post</span>(<span class="vr">url</span>, <span class="vr">data</span><span class="op">=</span><span class="vr">data</span>, <span class="vr">files</span><span class="op">=</span><span class="vr">files</span>)</div>
+<div class="code-line"><span class="ln">22</span></div>
+<div class="code-line"><span class="ln">23</span><span class="cm"># ── YOLO Setup ───────────────────────────────────────────────</span></div>
+<div class="code-line"><span class="ln">24</span><span class="vr">model</span> <span class="op">=</span> <span class="fn">YOLO</span>(<span class="st">"yolov8n.pt"</span>)</div>
+<div class="code-line"><span class="ln">25</span><span class="vr">cap</span>   <span class="op">=</span> <span class="vr">cv2</span>.<span class="fn">VideoCapture</span>(<span class="nm">0</span>)</div>
+<div class="code-line"><span class="ln">26</span><span class="vr">last_alert_time</span> <span class="op">=</span> <span class="nm">0</span></div>
+<div class="code-line"><span class="ln">27</span><span class="vr">cooldown</span> <span class="op">=</span> <span class="nm">120</span>  <span class="cm"># 2 minutes</span></div>
+<div class="code-line"><span class="ln">28</span></div>
+<div class="code-line"><span class="ln">29</span><span class="kw">while</span> <span class="nm">True</span>:</div>
+<div class="code-line"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">ret</span>, <span class="vr">frame</span> <span class="op">=</span> <span class="vr">cap</span>.<span class="fn">read</span>()</div>
+<div class="code-line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if not</span> <span class="vr">ret</span>: <span class="kw">break</span></div>
+<div class="code-line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">results</span> <span class="op">=</span> <span class="vr">model</span>(<span class="vr">frame</span>, <span class="vr">stream</span><span class="op">=</span><span class="nm">True</span>)</div>
+<div class="code-line"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">human_detected</span> <span class="op">=</span> <span class="nm">False</span></div>
+<div class="code-line"><span class="ln">34</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">for</span> <span class="vr">r</span> <span class="kw">in</span> <span class="vr">results</span>:</div>
+<div class="code-line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">for</span> <span class="vr">box</span> <span class="kw">in</span> <span class="vr">r</span>.<span class="vr">boxes</span>:</div>
+<div class="code-line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">cls_id</span>     <span class="op">=</span> <span class="fn">int</span>(<span class="vr">box</span>.<span class="vr">cls</span>[<span class="nm">0</span>])</div>
+<div class="code-line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">confidence</span> <span class="op">=</span> <span class="fn">float</span>(<span class="vr">box</span>.<span class="vr">conf</span>[<span class="nm">0</span>])</div>
+<div class="code-line"><span class="ln">38</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> <span class="vr">model</span>.<span class="vr">names</span>[<span class="vr">cls_id</span>] <span class="op">==</span> <span class="st">"person"</span> <span class="kw">and</span> <span class="vr">confidence</span> <span class="op">&gt;</span> <span class="nm">0.6</span>:</div>
+<div class="code-line"><span class="ln">39</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">human_detected</span> <span class="op">=</span> <span class="nm">True</span></div>
+<div class="code-line"><span class="ln">40</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">x1</span>,<span class="vr">y1</span>,<span class="vr">x2</span>,<span class="vr">y2</span> <span class="op">=</span> <span class="fn">map</span>(<span class="fn">int</span>, <span class="vr">box</span>.<span class="vr">xyxy</span>[<span class="nm">0</span>])</div>
+<div class="code-line"><span class="ln">41</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">cv2</span>.<span class="fn">rectangle</span>(<span class="vr">frame</span>, (<span class="vr">x1</span>,<span class="vr">y1</span>), (<span class="vr">x2</span>,<span class="vr">y2</span>), (<span class="nm">0</span>,<span class="nm">255</span>,<span class="nm">0</span>), <span class="nm">3</span>)</div>
+<div class="code-line"><span class="ln">42</span></div>
+<div class="code-line"><span class="ln">43</span><span class="cm">    # ── Telegram Alert Trigger ───────────────────────────────</span></div>
+<div class="code-line"><span class="ln">44</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">current_time</span> <span class="op">=</span> <span class="vr">time</span>.<span class="fn">time</span>()</div>
+<div class="code-line"><span class="ln">45</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> <span class="vr">human_detected</span> <span class="kw">and</span> (<span class="vr">current_time</span> <span class="op">-</span> <span class="vr">last_alert_time</span> <span class="op">&gt;</span> <span class="vr">cooldown</span>):</div>
+<div class="code-line"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">print</span>(<span class="st">"Human detected! Sending Telegram alert..."</span>)</div>
+<div class="code-line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">cv2</span>.<span class="fn">imwrite</span>(<span class="st">"snapshot.jpg"</span>, <span class="vr">frame</span>)</div>
+<div class="code-line"><span class="ln">48</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">send_telegram_message</span>(<span class="st">"🚨 ALERT: Human detected by AI system!"</span>)</div>
+<div class="code-line"><span class="ln">49</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">send_telegram_photo</span>(<span class="st">"snapshot.jpg"</span>, <span class="st">"📷 Detection Snapshot"</span>)</div>
+<div class="code-line"><span class="ln">50</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">last_alert_time</span> <span class="op">=</span> <span class="vr">current_time</span></div>
+<div class="code-line"><span class="ln">51</span></div>
+<div class="code-line"><span class="ln">52</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="vr">cv2</span>.<span class="fn">imshow</span>(<span class="st">"YOLOv8 Human Detection"</span>, <span class="vr">frame</span>)</div>
+<div class="code-line"><span class="ln">53</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> <span class="vr">cv2</span>.<span class="fn">waitKey</span>(<span class="nm">1</span>) <span class="op">&amp;</span> <span class="nm">0xFF</span> <span class="op">==</span> <span class="fn">ord</span>(<span class="st">'q'</span>): <span class="kw">break</span></div>
+<div class="code-line"><span class="ln">54</span></div>
+<div class="code-line"><span class="ln">55</span><span class="vr">cap</span>.<span class="fn">release</span>()</div>
+<div class="code-line"><span class="ln">56</span><span class="vr">cv2</span>.<span class="fn">destroyAllWindows</span>()</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:10px;">
+          <button class="btn btn-primary" style="width:auto;" onclick="copyCode()">📋 COPY CODE</button>
+        </div>
+      </div>
+
+    </div><!-- end content -->
+  </div><!-- end main -->
+</div><!-- end app -->
+
+<script>
+let BOT_TOKEN = localStorage.getItem('shatrixzz_bot_token') || '';
+let CHAT_ID = localStorage.getItem('shatrixzz_chat_id') || '';
+
+// ── Uptime counter ──
+let uptimeSeconds = 0;
+setInterval(() => {
+  uptimeSeconds++;
+  const h = String(Math.floor(uptimeSeconds/3600)).padStart(2,'0');
+  const m = String(Math.floor((uptimeSeconds%3600)/60)).padStart(2,'0');
+  const s = String(uptimeSeconds%60).padStart(2,'0');
+  document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+}, 1000);
+
+// ── Frame counter ──
+let frames = 0;
+setInterval(() => {
+  frames += Math.floor(Math.random()*3)+28;
+  const el = document.getElementById('framesDisplay');
+  if(el) el.textContent = frames;
+}, 1000);
+
+// ── Panel navigation ──
+function showPanel(name, navEl) {
+  document.querySelectorAll('[id^="panel-"]').forEach(p => p.classList.add('panel-hidden'));
+  document.getElementById('panel-'+name).classList.remove('panel-hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  navEl.classList.add('active');
+  const titles = {
+    dashboard:  ['DASHBOARD','// SYSTEM OVERVIEW'],
+    camera:     ['LIVE CAMERA','// YOLOv8 DETECTION FEED'],
+    history:    ['ALERT HISTORY','// TELEGRAM NOTIFICATIONS LOG'],
+    sendmsg:    ['SEND MESSAGE','// TELEGRAM API — sendMessage'],
+    sendphoto:  ['SEND PHOTO','// TELEGRAM API — sendPhoto'],
+    config:     ['CONFIGURATION','// DETECTION PARAMETERS'],
+    code:       ['SOURCE CODE','// ai_theft_detection.py'],
+  };
+  document.getElementById('pageTitle').textContent = titles[name][0];
+  document.getElementById('pageBreadcrumb').textContent = titles[name][1];
+}
+
+// ── Toast ──
+function showToast(text, sub, color) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastText').textContent = text;
+  document.getElementById('toastSub').textContent = sub;
+  t.style.borderColor = color||'var(--accent)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+// ── Real Telegram sendMessage ──
+async function sendTelegramMessage() {
+  const typeEl = document.getElementById('msgType');
+  let text = typeEl.value;
+  if(text==='custom'||text.includes('Custom')) {
+    text = document.getElementById('customMsg').value || 'Test message from SHATRIXZZ AI System';
+  }
+  showToast('📨 Sending…', 'Connecting to Telegram API', 'var(--warn)');
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: CHAT_ID, text})
+    });
+    const json = await res.json();
+    if(json.ok) {
+      showToast('✅ Message Sent!', `Delivered to chat ${CHAT_ID}`, 'var(--green)');
+      logMsg(`✓ Message sent — "${text.substring(0,50)}"`, 'ok');
+    } else {
+      showToast('❌ Failed', json.description||'Unknown error', 'var(--accent2)');
+      logMsg(`✗ Error: ${json.description}`, 'err');
+    }
+  } catch(e) {
+    showToast('❌ Network Error', e.message, 'var(--accent2)');
+    logMsg(`✗ Network: ${e.message}`, 'err');
+  }
+}
+
+async function sendTestMessage() {
+  showToast('📡 Sending test…','Connecting to Telegram API','var(--warn)');
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: CHAT_ID, text: '🟢 SHATRIXZZ AI System — Bot is online and working!'})
+    });
+    const json = await res.json();
+    if(json.ok) showToast('✅ Test sent!',`Delivered to ${CHAT_ID}`,'var(--green)');
+    else showToast('❌ Failed',json.description,'var(--accent2)');
+  } catch(e) {
+    showToast('❌ Error',e.message,'var(--accent2)');
+  }
+}
+
+async function sendAlertNow() {
+  showToast('🚨 Sending alert…','Emergency notification','var(--accent2)');
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: CHAT_ID, text: '🚨 ALERT: Human detected by AI system!\n📷 Detection Snapshot attached.'})
+    });
+    const json = await res.json();
+    if(json.ok) {
+      showToast('🚨 Alert Sent!',`Emergency message delivered to ${CHAT_ID}`,'var(--accent2)');
+      addFeedItem('Human detected — Alert sent to Telegram','red','alert',+(Math.random()*0.3+0.65).toFixed(2));
+      document.getElementById('totalDetections').textContent = parseInt(document.getElementById('totalDetections').textContent)+1;
+      const alertEl = document.getElementById('totalAlerts');
+      const newCount = parseInt(alertEl.textContent)+1;
+      alertEl.textContent = newCount;
+      document.getElementById('alertBadge').textContent = newCount;
+    } else {
+      showToast('❌ Failed',json.description,'var(--accent2)');
+    }
+  } catch(e) {
+    showToast('❌ Error',e.message,'var(--accent2)');
+  }
+}
+
+async function sendTelegramPhoto() {
+  showToast('🖼️ Sending photo…','Attaching snapshot to message','var(--warn)');
+  setTimeout(()=>showToast('⚠️ Note','sendPhoto requires real file on server — message sent instead','var(--warn)'), 800);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: CHAT_ID, text: `📷 Detection Snapshot\n${document.getElementById('photoCaption').value}`})
+    });
+    const json = await res.json();
+    if(json.ok) showToast('✅ Photo caption sent!',`Delivered to ${CHAT_ID}`,'var(--green)');
+  } catch(e) {
+    showToast('❌ Error',e.message,'var(--accent2)');
+  }
+}
+
+// ── Feed helpers ──
+function addFeedItem(msg, dotColor, cls, conf) {
+  const list = document.getElementById('feedList');
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const item = document.createElement('div');
+  item.className = `feed-item ${cls}`;
+  item.innerHTML = `<div class="feed-dot ${dotColor}"></div><div class="feed-msg">${msg}</div><span class="feed-conf">conf:${conf}</span><div class="feed-time">${t}</div>`;
+  list.insertBefore(item, list.firstChild);
+}
+
+function simulateDetection() {
+  const conf = +(Math.random()*0.35+0.6).toFixed(2);
+  addFeedItem('Human detected — Simulated detection event','red','alert',conf);
+  document.getElementById('totalDetections').textContent = parseInt(document.getElementById('totalDetections').textContent)+1;
+  showToast('⚡ Detection Simulated!',`Confidence: ${conf}`,'var(--accent)');
+  const dot = document.getElementById('radarDot');
+  if(dot){ dot.style.opacity='1'; setTimeout(()=>dot.style.opacity='0',2000); }
+}
+
+function logMsg(text, type) {
+  const log = document.getElementById('msgLog');
+  if(!log) return;
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">[${t}]</span><span class="log-${type}">${text}</span>`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ── Camera sim ──
+let detectionRunning = false;
+let detectionInterval;
+function toggleDetection() {
+  if(detectionRunning) return;
+  detectionRunning = true;
+  document.getElementById('detStatus').textContent = 'RUNNING';
+  document.getElementById('detStatus').style.color = 'var(--green)';
+  document.getElementById('liveFps').textContent = '30';
+  let d = 0;
+  detectionInterval = setInterval(() => {
+    const conf = +(Math.random()*0.4+0.55).toFixed(2);
+    document.getElementById('lastConf').textContent = conf;
+    if(conf > 0.6) {
+      d++;
+      document.getElementById('liveDetections').textContent = d;
+      document.getElementById('detectBox').classList.add('show');
+      document.getElementById('detectLabel').textContent = `Human ${conf}`;
+    } else {
+      document.getElementById('detectBox').classList.remove('show');
+    }
+  }, 1800);
+  showToast('▶ Detection Started','YOLOv8n running on camera feed','var(--green)');
+}
+function stopDetection() {
+  if(detectionInterval) clearInterval(detectionInterval);
+  detectionRunning = false;
+  document.getElementById('detStatus').textContent = 'IDLE';
+  document.getElementById('detStatus').style.color = 'var(--muted)';
+  document.getElementById('liveFps').textContent = '0';
+  document.getElementById('detectBox').classList.remove('show');
+  showToast('■ Detection Stopped','Camera feed closed','var(--muted)');
+}
+
+// ── Config range bindings ──
+function updateConf(el) {
+  document.getElementById('confVal').textContent = parseFloat(el.value).toFixed(2);
+  document.getElementById('topConf').textContent = parseFloat(el.value).toFixed(2);
+}
+function updateCool(el) {
+  document.getElementById('coolVal').textContent = el.value;
+  document.getElementById('topCooldown').textContent = el.value+'s';
+  document.getElementById('cooldownDisplay').textContent = el.value+'s';
+}
+
+// ── msg type toggle ──
+document.getElementById('msgType').addEventListener('change', function(){
+  document.getElementById('customMsgGroup').style.display = this.value==='custom'||this.value.includes('Custom') ? 'flex' : 'none';
+});
+
+// ── Copy code ──
+function copyCode() {
+  const code = `from ultralytics import YOLO
+import cv2, requests, time
+
+BOT_TOKEN = "${BOT_TOKEN}"
+CHAT_ID   = "${CHAT_ID}"
+
+def send_telegram_message(text):
+    url  = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    requests.post(url, data={"chat_id": CHAT_ID, "text": text})
+
+def send_telegram_photo(photo_path, caption):
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto"
+    with open(photo_path, "rb") as photo:
+        requests.post(url, data={"chat_id": CHAT_ID, "caption": caption}, files={"photo": photo})
+
+model   = YOLO("yolov8n.pt")
+cap     = cv2.VideoCapture(0)
+last_alert_time = 0
+cooldown = 120
+
+while True:
+    ret, frame = cap.read()
+    if not ret: break
+    results = model(frame, stream=True)
+    human_detected = False
+    for r in results:
+        for box in r.boxes:
+            cls_id     = int(box.cls[0])
+            confidence = float(box.conf[0])
+            if model.names[cls_id] == "person" and confidence > 0.6:
+                human_detected = True
+                x1,y1,x2,y2 = map(int, box.xyxy[0])
+                cv2.rectangle(frame,(x1,y1),(x2,y2),(0,255,0),3)
+                cv2.putText(frame,f"Human {confidence:.2f}",(x1,y1-10),cv2.FONT_HERSHEY_SIMPLEX,0.6,(0,255,0),2)
+    current_time = time.time()
+    if human_detected and (current_time - last_alert_time > cooldown):
+        cv2.imwrite("snapshot.jpg", frame)
+        send_telegram_message("🚨 ALERT: Human detected by AI system!")
+        send_telegram_photo("snapshot.jpg", "📷 Detection Snapshot")
+        last_alert_time = current_time
+    cv2.imshow("YOLOv8 Human Detection", frame)
+    if cv2.waitKey(1) & 0xFF == ord('q'): break
+
+cap.release()
+cv2.destroyAllWindows()`;
+  navigator.clipboard.writeText(code).then(()=>showToast('📋 Copied!','Full Python code copied to clipboard','var(--green)'));
+}
+</script>
+</body>
+</html>
